@@ -79,17 +79,22 @@ public class ReusableMethods {
 	 * list that is still loading is waited for rather than skipped. Implicit wait is switched off
 	 * while polling so each look is instant.
 	 */
+	// The Approvals list can sit on "Loading entries..." for a long time right after a submission, so
+	// the first page gets a generous wait; it is only spent when the list really is still loading.
+	private static final int FIRST_PAGE_LOAD_SECONDS = 120;
+
 	public void clickAcrossPages(By target, By anyRowOnPage, By nextPageButton) {
 		getDriver().manage().timeouts().implicitlyWait(Duration.ZERO);
 		try {
 			int page = 1;
 			while (true) {
 				try {
-					new WebDriverWait(getDriver(), Duration.ofSeconds(page == 1 ? 30 : 15)).until(d ->
+					new WebDriverWait(getDriver(), Duration.ofSeconds(page == 1 ? FIRST_PAGE_LOAD_SECONDS : 30)).until(d ->
 							firstDisplayed(d, target, false) != null || firstDisplayed(d, anyRowOnPage, false) != null);
 				} catch (org.openqa.selenium.TimeoutException e) {
 					throw new org.openqa.selenium.NoSuchElementException(
-							"No requests were listed on page " + page + " of the list, so " + target + " could not be found");
+							"No requests were listed on page " + page + " of the list (it may still have been loading after "
+									+ (page == 1 ? FIRST_PAGE_LOAD_SECONDS : 30) + "s), so " + target + " could not be found");
 				}
 
 				WebElement hit = firstDisplayed(getDriver(), target, false);
@@ -171,22 +176,37 @@ public class ReusableMethods {
 						"The note text did not stay in the Notes box after 3 attempts: " + note);
 			}
 
+			// The save can be slow: while it is in flight the button reads "Saving..." (so "Save Notes"
+			// is not on screen), and once done the panel locks. Wait for either a clickable Save
+			// Notes, or for the panel to already be locked (saved) - not just 10s for the button.
+			boolean[] alreadySaved = {false};
 			WebElement save;
 			try {
-				save = new WebDriverWait(getDriver(), Duration.ofSeconds(10)).until(d -> {
+				save = new WebDriverWait(getDriver(), Duration.ofSeconds(45)).until(d -> {
 					WebElement s = firstDisplayed(d, saveLocator, false);
-					return s != null && s.isEnabled() ? s : null;
+					if (s != null && s.isEnabled()) {
+						return s;
+					}
+					if (firstDisplayed(d, textareaLocator, true) == null
+							&& firstDisplayed(d, editLocator, false) != null) {
+						alreadySaved[0] = true;
+						return firstDisplayed(d, editLocator, false);
+					}
+					return null;
 				});
 			} catch (org.openqa.selenium.TimeoutException e) {
 				throw new org.openqa.selenium.TimeoutException(
 						"Save Notes did not become enabled after typing the note (is the text identical "
-								+ "to what is already saved for this day?): " + note, e);
+								+ "to what is already saved for this day, or is the save still in progress?): " + note, e);
+			}
+			if (alreadySaved[0]) {
+				return;
 			}
 			clickWithJsFallback(save);
 
 			try {
-				new WebDriverWait(getDriver(), Duration.ofSeconds(10))
-						.until(d -> firstDisplayed(d, saveLocator, false) == null);
+				new WebDriverWait(getDriver(), Duration.ofSeconds(45)).until(d ->
+						firstDisplayed(d, saveLocator, false) == null && firstDisplayed(d, textareaLocator, true) == null);
 			} catch (org.openqa.selenium.TimeoutException e) {
 				throw new org.openqa.selenium.TimeoutException(
 						"Save Notes was clicked but the note was not saved (the panel never switched to "
