@@ -16,7 +16,6 @@ public class Approvals {
         this.reusableMethods = reusableMethods;
         this.testContext = testcontext;
     }
-    public final By TeamWorkspace=By.xpath("//li[@role='option' and normalize-space()='Team Workspace']");
     public final By Resubmittedtab=By.xpath("//button[contains(normalize-space(.), 'Re-Submitted')]");
     public final By Approvaltab=By.xpath("//a[.//div[normalize-space()='Approvals']]");
     public final By ViewDetailsIcon=By.xpath("//button[@title='View Details']");
@@ -92,14 +91,13 @@ public class Approvals {
     private final By closeDrawerButton = By.xpath("//*[name()='svg' and contains(@class,'lucide-x')]/ancestor::button[1]");
 
     // A manager lands on the dashboard in "My Workspace"; the Approvals tab only appears in the
-    // sidebar after switching to "Team Workspace". The dropdown is matched by its visible text
-    // (either workspace name) so it works whichever one is currently selected. Its HTML was not
-    // shared, so this assumes it is a <button role="combobox"> like the Client/Project dropdowns.
-    private final By workspaceDropdown = By.xpath("//button[@role='combobox' and (contains(normalize-space(.),'My Workspace') or contains(normalize-space(.),'Team Workspace'))]");
+    // sidebar after switching to "Team Workspace". The old workspace dropdown was replaced by a
+    // single button in the top bar: while in My Workspace it is labelled "Team Workspace", and one
+    // click on it switches to the Team Workspace (no option list to pick from any more).
+    private final By switchToTeamWorkspaceButton = By.xpath("(//button[@aria-label='Switch to Team Workspace' and .//span[normalize-space()='Team Workspace']])[1]");
 
     public void switchToTeamWorkspace() {
-        reusableMethods.clickOnButton(workspaceDropdown);
-        reusableMethods.clickOnButton(TeamWorkspace);
+        reusableMethods.clickOnButton(switchToTeamWorkspaceButton);
     }
 
     public void clickOnApprovalsTab() {

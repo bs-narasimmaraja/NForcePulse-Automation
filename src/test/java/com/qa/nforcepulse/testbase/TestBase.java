@@ -42,6 +42,11 @@ public class TestBase {
 		}
 
 		getDriver().manage().window().maximize();
+		// Printed so a CI run (e.g. Jenkins) shows which window size / page layout the browser really had.
+		org.openqa.selenium.Dimension size = getDriver().manage().window().getSize();
+		String sizeInfo = "Browser window size after launch: " + size.getWidth() + " x " + size.getHeight();
+		System.out.println(sizeInfo);
+		LOG.info(sizeInfo);
 		getDriver().manage().timeouts().implicitlyWait(Duration.ofSeconds(30));
 	}
 
